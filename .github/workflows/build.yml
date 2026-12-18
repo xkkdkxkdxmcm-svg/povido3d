@@ -1,0 +1,46 @@
+name: Build Povido3D APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Depoyu İndir
+        uses: actions/checkout@v4
+
+      - name: Java 17 Kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Flutter Kur
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: 'stable'
+
+      - name: Eksik Android Altyapısını Oluştur (varsa korur)
+        run: |
+          if [ ! -d "android" ]; then
+            flutter create --platforms=android --org com.povido3d.app .
+          fi
+
+      - name: Bağımlılıkları Yükle
+        run: flutter pub get
+
+      - name: APK Derle (Release)
+        run: flutter build apk --release --no-tree-shake-icons
+
+      - name: APK Dosyasını Yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: povido3d-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
+          
