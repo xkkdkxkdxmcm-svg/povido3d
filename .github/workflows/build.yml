@@ -1,46 +1,68 @@
-name: Build Povido3D APK
+
+name: Povido3D APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, master]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  build-apk:
+  build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Depoyu İndir
+      - name: Depoyu indir
         uses: actions/checkout@v4
 
-      - name: Java 17 Kur
+      - name: Java 17 kur
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
+          distribution: temurin
           java-version: '17'
 
-      - name: Flutter Kur
-        uses: subosito/flutter-action@v2
+      - name: Node.js kur
+        uses: actions/setup-node@v4
         with:
-          flutter-version: '3.24.5'
-          channel: 'stable'
+          node-version: '22'
 
-      - name: Eksik Android Altyapısını Oluştur (varsa korur)
+      - name: Gradle kur
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Motor ve yapay zeka dosyalarını hazırla
         run: |
-          if [ ! -d "android" ]; then
-            flutter create --platforms=android --org com.povido3d.app .
-          fi
+          mkdir -p app/src/main/assets/vendor/three
+          mkdir -p app/src/main/assets/vendor/mediapipe/wasm
 
-      - name: Bağımlılıkları Yükle
-        run: flutter pub get
+          npm install --prefix tools --no-save \
+            three@0.180.0 \
+            @mediapipe/tasks-vision@1.4.0
 
-      - name: APK Derle (Release)
-        run: flutter build apk --release --no-tree-shake-icons
+          cp tools/node_modules/three/build/three.module.js \
+            app/src/main/assets/vendor/three/
 
-      - name: APK Dosyasını Yükle
+          cp -r tools/node_modules/three/examples/jsm \
+            app/src/main/assets/vendor/three/
+
+          cp tools/node_modules/@mediapipe/tasks-vision/vision_bundle.mjs \
+            app/src/main/assets/vendor/mediapipe/
+
+          cp -r tools/node_modules/@mediapipe/tasks-vision/wasm/. \
+            app/src/main/assets/vendor/mediapipe/wasm/
+
+          curl -L --fail --retry 3 \
+            https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task \
+            -o app/src/main/assets/vendor/mediapipe/pose_landmarker_lite.task
+
+      - name: APK derle
+        run: gradle --no-daemon assembleDebug
+
+      - name: APK dosyasını yayınla
         uses: actions/upload-artifact@v4
         with:
-          name: povido3d-release-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
-          retention-days: 30
+          name: Povido3D-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
           
