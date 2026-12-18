@@ -33,7 +33,76 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Prepare AI and 3D Engine
+      - name: Create Gradle Project
+        shell: bash
+        run: |
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+
+          rootProject.name = 'Povido3D'
+          include ':app'
+          EOF
+
+          cat > build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.7.3' apply false
+          }
+          EOF
+
+          mkdir -p app
+
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.povido3d'
+              compileSdk 35
+
+              defaultConfig {
+                  applicationId 'com.povido3d'
+                  minSdk 26
+                  targetSdk 35
+                  versionCode 1
+                  versionName '1.0'
+              }
+
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+
+          dependencies {
+              implementation 'androidx.webkit:webkit:1.12.1'
+          }
+          EOF
+
+          echo "Gradle project files created."
+
+      - name: Check Android Files
+        run: |
+          test -f app/src/main/AndroidManifest.xml
+          test -f app/src/main/java/com/povido3d/MainActivity.java
+          test -f app/src/main/assets/index.html
+          test -f app/src/main/assets/engine.js
+
+      - name: Prepare 3D and AI Engine
         run: |
           mkdir -p app/src/main/assets/vendor/three
           mkdir -p app/src/main/assets/vendor/mediapipe/wasm
